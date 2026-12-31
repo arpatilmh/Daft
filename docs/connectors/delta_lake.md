@@ -90,6 +90,36 @@ Daft supports multiple write modes. See the API docs for [`df.write_deltalake()`
 
 When writing Delta Lake tables to S3, Daft relies on the native conditional write support in  `deltalake` versions >=0.23.0. DynamoDB locking is not required by default for AWS S3 writes. To explicitly use a DynamoDB locking provider, pass `dynamo_table_name="..."` to [`df.write_deltalake()`][daft.DataFrame.write_deltalake]. For deltalake versions less than 0.23.0, if dynamo_table_name is not provided and allow_unsafe_rename is False, ValueError exception will be raised.
 
+## Merge into Delta Lake
+
+Use [`df.write_deltalake()`][daft.DataFrame.write_deltalake] with `mode="merge"` or the fluent [`df.merge_into_deltalake()`][daft.DataFrame.merge_into_deltalake] builder to upsert, update, or delete rows in an existing Delta table:
+
+=== "🐍 Python"
+
+    ```python
+    import daft
+
+    source = daft.from_pydict({"id": [1, 99], "val": ["updated", "new"]})
+    summary = source.write_deltalake(
+        "some-table",
+        mode="merge",
+        merge_keys=["id"],
+    )
+    summary.show()
+
+    # Or use the fluent builder for conditional updates, deletes, and
+    # NOT MATCHED BY SOURCE clauses:
+    summary = (
+        source.merge_into_deltalake("some-table")
+        .on("target.id = source.id")
+        .when_matched_update(condition="source.val IS NOT NULL", updates={"val": "source.val"})
+        .when_not_matched_insert_all()
+        .execute()
+    )
+    ```
+
+`merge_keys` or `merge_predicate` is required for `mode="merge"`. Rewriting touched files requires `deltalake>=1.6.6` (for `RemoveAction` support).
+
 ## Checkpointing
 
 Daft supports idempotent writes to Delta Lake via the `checkpoint=` parameter on [`df.write_deltalake()`][daft.DataFrame.write_deltalake]. Retries of the same logical commit — after a crash, a transient catalog error, or a deliberate re-invocation — produce the same Delta state without duplicate commits. See the [Checkpointing user guide](../use-case/checkpointing.md) for concepts; the sections below cover Delta-specific behavior.

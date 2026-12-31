@@ -4,6 +4,7 @@ import json
 import os
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from daft.context import get_context
 from daft.datatype import DataType
@@ -160,7 +161,7 @@ def make_deltalake_fs(path: str, io_config: IOConfig | None = None) -> pafs.PyFi
 
     protocol = get_protocol_from_path(path)
     if protocol == "file":
-        local_path = urlparse(path).path if path.startswith("file://") else path
+        local_path = url2pathname(urlparse(path).path) if path.lower().startswith("file://") else path
         os.makedirs(local_path, exist_ok=True)
 
     return PyFileSystem(DeltaStorageHandler(path, storage_options))
